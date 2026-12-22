@@ -14,11 +14,18 @@ import springProject.msAccountReservation.dto.ClientCreateRequest;
 import springProject.msAccountReservation.dto.ClientExistsResponse;
 import springProject.msAccountReservation.dto.ClientPageResponse;
 import springProject.msAccountReservation.dto.ClientResponse;
+import springProject.msAccountReservation.dto.ClientSummaryResponse;
 import springProject.msAccountReservation.dto.ClientUpdateRequest;
 import springProject.msAccountReservation.exception.ClientConflictException;
 import springProject.msAccountReservation.exception.ClientNotFoundException;
+import springProject.msAccountReservation.exception.ClientSummaryTimeoutException;
+import springProject.msAccountReservation.exception.CurrencyRateUnavailableException;
 import springProject.msAccountReservation.service.ClientService;
+import springProject.msAccountReservation.service.ClientSummaryService;
 
+import java.math.BigDecimal;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -38,6 +45,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 public class ClientControllerTest {
     @MockitoBean
     private ClientService clientService;
+    @MockitoBean
+    private ClientSummaryService clientSummaryService;
     @Autowired
     private MockMvc mockMvc;
     private UUID clientId;
@@ -151,7 +160,7 @@ public class ClientControllerTest {
                 .thenReturn(clientPageResponse);
         // Act
         mockMvc.perform(get("/clients"))
-        // Assert
+                // Assert
                 .andExpect(status().isOk());
     }
 
@@ -214,5 +223,75 @@ public class ClientControllerTest {
                 // Assert
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.exists").value(true));
+    }
+
+    @Test
+    public void getClientSummary_ClientExists_shouldReturnClientWithRates() throws Exception {
+        // Arrange
+        ClientResponse clientResponse = new ClientResponse();
+        clientResponse.setId(clientId);
+        clientResponse.setFullName("Иван Иваныч");
+
+        Map<String, BigDecimal> rates = new LinkedHashMap<>();
+        rates.put("USD/RUB", new BigDecimal("92.50"));
+        rates.put("EUR/RUB", new BigDecimal("100.25"));
+
+        ClientSummaryResponse summaryResponse = new ClientSummaryResponse();
+        summaryResponse.setClient(clientResponse);
+        summaryResponse.setRates(rates);
+        summaryResponse.setUsdToRubRate(rates.get("USD/RUB"));
+        summaryResponse.setEurToRubRate(rates.get("EUR/RUB"));
+        summaryResponse.setPartial(false);
+
+        when(clientSummaryService.getClientSummary(clientId)).thenReturn(summaryResponse);
+
+        // Act + Assert
+        mockMvc.perform(get("/clients/{clientId}/summary", clientId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.client.id").value(clientId.toString()))
+                .andExpect(jsonPath("$.client.fullName").value("Иван Иваныч"))
+                .andExpect(jsonPath("$.rates['USD/RUB']").value(92.5))
+                .andExpect(jsonPath("$.rates['EUR/RUB']").value(100.25))
+                .andExpect(jsonPath("$.usdToRubRate").value(92.5))
+                .andExpect(jsonPath("$.eurToRubRate").value(100.25))
+                .andExpect(jsonPath("$.partial").value(false));
+
+        verify(clientSummaryService).getClientSummary(clientId);
+    }
+
+    @Test
+    public void getClientSummary_ClientNotExists_shouldReturnNotFound() throws Exception {
+        // Arrange
+        when(clientSummaryService.getClientSummary(clientId))
+                .thenThrow(new ClientNotFoundException("Client not found"));
+
+        // Act + Assert
+        mockMvc.perform(get("/clients/{clientId}/summary", clientId))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.errorCode").value("CLIENT_NOT_FOUND"));
+    }
+
+    @Test
+    public void getClientSummary_Timeout_shouldReturnGatewayTimeout() throws Exception {
+        // Arrange
+        when(clientSummaryService.getClientSummary(clientId))
+                .thenThrow(new ClientSummaryTimeoutException("Превышено время", null));
+
+        // Act + Assert
+        mockMvc.perform(get("/clients/{clientId}/summary", clientId))
+                .andExpect(status().isGatewayTimeout())
+                .andExpect(jsonPath("$.errorCode").value("CLIENT_SUMMARY_TIMEOUT"));
+    }
+
+    @Test
+    public void getClientSummary_CurrencyUnavailable_shouldReturnBadGateway() throws Exception {
+        // Arrange
+        when(clientSummaryService.getClientSummary(clientId))
+                .thenThrow(new CurrencyRateUnavailableException("Курсы недоступны"));
+
+        // Act + Assert
+        mockMvc.perform(get("/clients/{clientId}/summary", clientId))
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.errorCode").value("CURRENCY_RATE_UNAVAILABLE"));
     }
 }
