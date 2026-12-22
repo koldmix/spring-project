@@ -56,7 +56,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidationException
-    (MethodArgumentNotValidException ex) {
+            (MethodArgumentNotValidException ex) {
         ErrorResponse errorResponse = new ErrorResponse();
         errorResponse.setErrorCode("BAD_REQUEST");
 
@@ -70,5 +70,29 @@ public class GlobalExceptionHandler {
         errorResponse.setStatusCode(HttpStatus.BAD_REQUEST.value());
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
+    }
+
+    @ExceptionHandler(ClientSummaryTimeoutException.class)
+    public ResponseEntity<ErrorResponse> handleTimeout(
+            ClientSummaryTimeoutException ex) {
+
+        ErrorResponse response = new ErrorResponse();
+        response.setErrorCode("CLIENT_SUMMARY_TIMEOUT");
+        response.setErrorDescription(ex.getMessage());
+        response.setStatusCode(HttpStatus.GATEWAY_TIMEOUT.value());
+
+        return ResponseEntity.status(HttpStatus.GATEWAY_TIMEOUT).body(response);
+    }
+
+    @ExceptionHandler(CurrencyRateUnavailableException.class)
+    public ResponseEntity<ErrorResponse> handleCurrencyRateUnavailable(
+            CurrencyRateUnavailableException ex) {
+
+        ErrorResponse response = new ErrorResponse();
+        response.setErrorCode("CURRENCY_RATE_UNAVAILABLE");
+        response.setErrorDescription(ex.getMessage());
+        response.setStatusCode(HttpStatus.BAD_GATEWAY.value());
+
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(response);
     }
 }

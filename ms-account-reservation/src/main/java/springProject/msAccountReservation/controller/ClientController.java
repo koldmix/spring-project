@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.RestController;
 import springProject.msAccountReservation.api.ClientsApi;
 import springProject.msAccountReservation.dto.*;
 import springProject.msAccountReservation.service.ClientService;
+import springProject.msAccountReservation.service.ClientSummaryService;
 
 import java.util.UUID;
 
@@ -15,6 +16,7 @@ import java.util.UUID;
 public class ClientController implements ClientsApi {
 
     private final ClientService clientService;
+    private final ClientSummaryService clientSummaryService;
 
     @Override
     public ResponseEntity<ClientResponse> createClient(ClientCreateRequest request) {
@@ -50,5 +52,10 @@ public class ClientController implements ClientsApi {
     public ResponseEntity<ClientExistsResponse> checkClientExists(UUID clientId) {
         ClientExistsResponse response = clientService.checkClientExists(clientId);
         return ResponseEntity.ok(response);
+    }
+
+    @Override
+    public ResponseEntity<ClientSummaryResponse> getClientSummary(UUID clientId) {
+        return ResponseEntity.ok(clientSummaryService.getClientSummary(clientId));
     }
 }

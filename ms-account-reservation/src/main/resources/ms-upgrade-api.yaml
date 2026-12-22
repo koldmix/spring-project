@@ -192,6 +192,45 @@ paths:
               schema:
                 $ref: '#/components/schemas/ClientExistsResponse'
 
+  /clients/{clientId}/summary:
+    get:
+      summary: Получение сводной информации о клиенте и курсах валют
+      operationId: getClientSummary
+      tags:
+        - Clients
+      parameters:
+        - name: clientId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Сводная информация успешно получена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClientSummaryResponse'
+        '404':
+          description: Клиент не найден
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: Не удалось получить курс валют
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: Превышено время ожидания
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -244,6 +283,26 @@ components:
           type: string
         documentType:
           type: string
+
+    ClientSummaryResponse:
+      type: object
+      properties:
+        client:
+          $ref: '#/components/schemas/ClientResponse'
+        rates:
+          type: object
+          description: Полученные курсы валют, ключ — пара валют (например, USD/RUB)
+          additionalProperties:
+            type: number
+        usdToRubRate:
+          type: number
+          description: Курс USD/RUB (дублирует rates["USD/RUB"])
+        eurToRubRate:
+          type: number
+          description: Курс EUR/RUB (дублирует rates["EUR/RUB"])
+        partial:
+          type: boolean
+          description: true, если часть курсов валют получить не удалось (частичный ответ)
 
     ClientResponse:
       type: object
